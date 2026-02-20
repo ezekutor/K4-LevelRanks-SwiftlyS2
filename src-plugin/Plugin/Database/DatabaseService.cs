@@ -58,9 +58,10 @@ public sealed partial class Plugin
 				{
 					Core.Logger.LogWarning(ex,
 						"FluentMigrator provider assembly is missing. Falling back to built-in schema creation.");
-
-					EnsureSchemaWithoutMigrator(connection);
 				}
+
+				// Safety net: ensure required tables exist even if migrations were skipped or partially applied.
+				EnsureSchemaWithoutMigrator(connection);
 
 				IsEnabled = true;
 
@@ -88,19 +89,19 @@ public sealed partial class Plugin
 		{
 			connection.Open();
 
-			if (connection is MySqlConnection)
+			if (connection is MySqlConnection || connection.GetType().Name.Contains("MySql", StringComparison.OrdinalIgnoreCase))
 			{
 				EnsureMySqlSchema(connection);
 				return;
 			}
 
-			if (connection is NpgsqlConnection)
+			if (connection is NpgsqlConnection || connection.GetType().Name.Contains("Npgsql", StringComparison.OrdinalIgnoreCase))
 			{
 				EnsurePostgresSchema(connection);
 				return;
 			}
 
-			if (connection is SqliteConnection)
+			if (connection is SqliteConnection || connection.GetType().Name.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) || connection.GetType().Name.Contains("SQLite", StringComparison.OrdinalIgnoreCase))
 			{
 				EnsureSqliteSchema(connection);
 				return;
@@ -136,9 +137,9 @@ public sealed partial class Plugin
 				);
 			""");
 
-			connection.Execute($"CREATE INDEX IF NOT EXISTS `idx_{DatabaseTableNames.Base}_value` ON `{DatabaseTableNames.Base}` (`value` DESC);");
-			connection.Execute($"CREATE INDEX IF NOT EXISTS `idx_{DatabaseTableNames.Base}_visiblerank` ON `{DatabaseTableNames.Base}` (`rank`);");
-			connection.Execute($"CREATE INDEX IF NOT EXISTS `idx_{DatabaseTableNames.Base}_lastconnect` ON `{DatabaseTableNames.Base}` (`lastconnect`);");
+			EnsureMySqlIndex(connection, DatabaseTableNames.Base, $"idx_{DatabaseTableNames.Base}_value", "`value` DESC");
+			EnsureMySqlIndex(connection, DatabaseTableNames.Base, $"idx_{DatabaseTableNames.Base}_visiblerank", "`rank`");
+			EnsureMySqlIndex(connection, DatabaseTableNames.Base, $"idx_{DatabaseTableNames.Base}_lastconnect", "`lastconnect`");
 
 			connection.Execute($"""
 				CREATE TABLE IF NOT EXISTS `{DatabaseTableNames.Settings}` (
@@ -165,7 +166,7 @@ public sealed partial class Plugin
 						PRIMARY KEY (`steam`, `classname`)
 					);
 				""");
-				connection.Execute($"CREATE INDEX IF NOT EXISTS `idx_{DatabaseTableNames.Weapons}_steam` ON `{DatabaseTableNames.Weapons}` (`steam`);");
+				EnsureMySqlIndex(connection, DatabaseTableNames.Weapons, $"idx_{DatabaseTableNames.Weapons}_steam", "`steam`");
 			}
 
 			if (_modules.HitStatsEnabled)
@@ -187,6 +188,21 @@ public sealed partial class Plugin
 					);
 				""");
 			}
+		}
+
+		private static void EnsureMySqlIndex(System.Data.IDbConnection connection, string table, string indexName, string columnsSql)
+		{
+			const string existsSql = """
+				SELECT COUNT(*)
+				FROM information_schema.statistics
+				WHERE table_schema = DATABASE()
+				  AND table_name = @TableName
+				  AND index_name = @IndexName;
+			""";
+
+			var exists = connection.ExecuteScalar<int>(existsSql, new { TableName = table, IndexName = indexName });
+			if (exists == 0)
+				connection.Execute($"CREATE INDEX `{indexName}` ON `{table}` ({columnsSql});");
 		}
 
 		private void EnsurePostgresSchema(System.Data.IDbConnection connection)
