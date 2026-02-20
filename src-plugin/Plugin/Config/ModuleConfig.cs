@@ -8,13 +8,13 @@ namespace K4Ranks;
 public sealed class ModuleConfig
 {
 	/// <summary>
-	/// Weapon statistics tracking ({Prefix}_base_weapons table)
+	/// Weapon statistics tracking (lvl_{Prefix}_weapons table)
 	/// Tracks per-weapon kills, deaths, accuracy, damage
 	/// </summary>
 	public bool WeaponStatsEnabled { get; set; } = true;
 
 	/// <summary>
-	/// Hitbox/body part statistics tracking ({Prefix}_base_hits table)
+	/// Hitbox/body part statistics tracking (lvl_{Prefix}_hits table)
 	/// ExStats Hits compatible - tracks damage per hitgroup
 	/// </summary>
 	public bool HitStatsEnabled { get; set; } = true;

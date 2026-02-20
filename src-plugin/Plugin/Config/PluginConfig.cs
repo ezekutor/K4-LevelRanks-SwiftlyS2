@@ -20,9 +20,9 @@ public sealed class DatabaseSettings
 	public string Connection { get; set; } = "host";
 
 	/// <summary>
-	/// Database table prefix. Produces tables like {Prefix}_base, {Prefix}_base_settings, etc.
+	/// Database table suffix. Produces tables like lvl_{Prefix}, lvl_{Prefix}_settings, etc.
 	/// </summary>
-	public string Prefix { get; set; } = "lvl";
+	public string Prefix { get; set; } = "base";
 
 	/// <summary>Days to keep inactive player records (0 = forever)</summary>
 	public int PurgeDays { get; set; } = 30;

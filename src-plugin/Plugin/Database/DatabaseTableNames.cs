@@ -4,9 +4,9 @@ namespace K4Ranks;
 
 internal static class DatabaseTableNames
 {
-	private static string _prefix = "lvl";
+	private static string _prefix = "base";
 
-	public static string Base => $"{_prefix}_base";
+	public static string Base => $"lvl_{_prefix}";
 	public static string Settings => $"{Base}_settings";
 	public static string Weapons => $"{Base}_weapons";
 	public static string Hits => $"{Base}_hits";
@@ -14,7 +14,12 @@ internal static class DatabaseTableNames
 
 	public static void Configure(string? prefix)
 	{
-		_prefix = string.IsNullOrWhiteSpace(prefix) ? "lvl" : prefix.Trim();
+		var normalized = string.IsNullOrWhiteSpace(prefix) ? "base" : prefix.Trim();
+
+		if (normalized.StartsWith("lvl_", StringComparison.OrdinalIgnoreCase))
+			normalized = normalized[4..];
+
+		_prefix = normalized;
 	}
 }
 

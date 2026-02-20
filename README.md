@@ -138,7 +138,7 @@ Every contribution helps me dedicate more time to development, support, and crea
 | Section        | Option               | Description                                 | Default                 |
 | -------------- | -------------------- | ------------------------------------------- | ----------------------- |
 | **Database**   | `Connection`         | Database connection name                    | `"host"`                |
-|                | `Prefix`             | Table prefix (`{Prefix}_base*`)             | `"lvl"`                 |
+|                | `Prefix`             | Table prefix (`lvl_{Prefix}*`)              | `"base"`                |
 |                | `PurgeDays`          | Days to keep inactive records (0 = forever) | `30`                    |
 | **Rank**       | `StartPoints`        | Starting points for new players             | `0`                     |
 |                | `MinPlayers`         | Minimum players for points to be awarded    | `4`                     |
@@ -214,10 +214,10 @@ Fully customizable point values for all events. Set to `0` to disable any event.
 
 The plugin uses LVL Ranks compatible database tables with configurable prefix (`Database.Prefix`):
 
-- `{Prefix}_base` - Main player statistics
-- `{Prefix}_base_settings` - Player preferences
-- `{Prefix}_base_weapons` - Weapon statistics (optional)
-- `{Prefix}_base_hits` - Hit statistics (optional)
+- `lvl_{Prefix}` - Main player statistics
+- `lvl_{Prefix}_settings` - Player preferences
+- `lvl_{Prefix}_weapons` - Weapon statistics (optional)
+- `lvl_{Prefix}_hits` - Hit statistics (optional)
 
 ### Supported Databases
 
