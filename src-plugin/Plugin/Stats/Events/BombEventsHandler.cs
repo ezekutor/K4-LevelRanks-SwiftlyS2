@@ -24,8 +24,7 @@ public sealed class BombEventsHandler(ISwiftlyCore core, PointsConfig points, Fu
 		if (!canProcess() || points.BombPlant == 0)
 			return HookResult.Continue;
 
-		var player = @event.UserIdPlayer;
-		if (!IsValidLoaded(player))
+		if (!TryGetValidLoadedPlayer(@event.UserIdPlayer, out var player))
 			return HookResult.Continue;
 
 		modifyPoints(player, points.BombPlant, "k4.reason.bombplant", true, null);
@@ -42,10 +41,14 @@ public sealed class BombEventsHandler(ISwiftlyCore core, PointsConfig points, Fu
 			return HookResult.Continue;
 
 		var defuser = @event.UserIdPlayer;
+		IPlayer? validDefuser = null;
 
 		// Award defuser
-		if (IsValidLoaded(defuser) && points.BombDefuse != 0)
-			modifyPoints(defuser, points.BombDefuse, "k4.reason.bombdefuse", true, null);
+		if (TryGetValidLoadedPlayer(defuser, out var resolvedDefuser) && points.BombDefuse != 0)
+		{
+			validDefuser = resolvedDefuser;
+			modifyPoints(validDefuser, points.BombDefuse, "k4.reason.bombdefuse", true, null);
+		}
 
 		// Award other CTs
 		if (points.BombDefuseOthers == 0)
@@ -56,7 +59,7 @@ public sealed class BombEventsHandler(ISwiftlyCore core, PointsConfig points, Fu
 			if (!IsValidLoaded(player))
 				continue;
 
-			if (defuser.IsValid && player.SteamID == defuser.SteamID)
+			if (validDefuser != null && player.SteamID == validDefuser.SteamID)
 				continue;
 
 			// Team 3 = CounterTerrorist
@@ -79,8 +82,7 @@ public sealed class BombEventsHandler(ISwiftlyCore core, PointsConfig points, Fu
 		if (!canProcess() || points.BombExploded == 0)
 			return HookResult.Continue;
 
-		var player = @event.UserIdPlayer;
-		if (!IsValidLoaded(player))
+		if (!TryGetValidLoadedPlayer(@event.UserIdPlayer, out var player))
 			return HookResult.Continue;
 
 		modifyPoints(player, points.BombExploded, "k4.reason.bombexploded", true, null);
@@ -96,8 +98,7 @@ public sealed class BombEventsHandler(ISwiftlyCore core, PointsConfig points, Fu
 		if (!canProcess() || points.BombPickup == 0)
 			return HookResult.Continue;
 
-		var player = @event.UserIdPlayer;
-		if (!IsValidLoaded(player))
+		if (!TryGetValidLoadedPlayer(@event.UserIdPlayer, out var player))
 			return HookResult.Continue;
 
 		modifyPoints(player, points.BombPickup, "k4.reason.bombpickup", true, null);
@@ -113,8 +114,7 @@ public sealed class BombEventsHandler(ISwiftlyCore core, PointsConfig points, Fu
 		if (!canProcess() || points.BombDrop == 0)
 			return HookResult.Continue;
 
-		var player = @event.UserIdPlayer;
-		if (!IsValidLoaded(player))
+		if (!TryGetValidLoadedPlayer(@event.UserIdPlayer, out var player))
 			return HookResult.Continue;
 
 		modifyPoints(player, points.BombDrop, "k4.reason.bombdrop", true, null);
@@ -132,5 +132,17 @@ public sealed class BombEventsHandler(ISwiftlyCore core, PointsConfig points, Fu
 
 		var data = getPlayerData(player);
 		return data?.IsLoaded == true;
+	}
+
+	private bool TryGetValidLoadedPlayer(IPlayer? player, out IPlayer validPlayer)
+	{
+		if (IsValidLoaded(player))
+		{
+			validPlayer = player!;
+			return true;
+		}
+
+		validPlayer = null!;
+		return false;
 	}
 }

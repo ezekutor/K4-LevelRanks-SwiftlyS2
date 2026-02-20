@@ -25,8 +25,7 @@ public sealed class RoundEventsHandler(ISwiftlyCore core, PointsConfig points, F
 		if (!canProcess() || points.MVP == 0)
 			return HookResult.Continue;
 
-		var player = @event.UserIdPlayer;
-		if (!IsValidLoaded(player))
+		if (!TryGetValidLoadedPlayer(@event.UserIdPlayer, out var player))
 			return HookResult.Continue;
 
 		modifyPoints(player, points.MVP, "k4.reason.mvp", true, null);
@@ -94,5 +93,17 @@ public sealed class RoundEventsHandler(ISwiftlyCore core, PointsConfig points, F
 
 		var data = getPlayerData(player);
 		return data?.IsLoaded == true;
+	}
+
+	private bool TryGetValidLoadedPlayer(IPlayer? player, out IPlayer validPlayer)
+	{
+		if (IsValidLoaded(player))
+		{
+			validPlayer = player!;
+			return true;
+		}
+
+		validPlayer = null!;
+		return false;
 	}
 }
