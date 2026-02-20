@@ -19,6 +19,11 @@ public sealed class DatabaseSettings
 	/// <summary>DB connection name (from SwiftlyS2's database.jsonc)</summary>
 	public string Connection { get; set; } = "host";
 
+	/// <summary>
+	/// Database table prefix. Produces tables like {Prefix}_base, {Prefix}_base_settings, etc.
+	/// </summary>
+	public string Prefix { get; set; } = "lvl";
+
 	/// <summary>Days to keep inactive player records (0 = forever)</summary>
 	public int PurgeDays { get; set; } = 30;
 }

@@ -17,8 +17,10 @@ public static class MigrationRunner
 	/// Run all pending migrations
 	/// </summary>
 	/// <param name="dbConnection">Database connection</param>
-	public static void RunMigrations(IDbConnection dbConnection)
+	public static void RunMigrations(IDbConnection dbConnection, string tablePrefix)
 	{
+		DatabaseTableNames.Configure(tablePrefix);
+
 		var serviceProvider = new ServiceCollection()
 			.AddFluentMigratorCore()
 			.ConfigureRunner(rb =>
@@ -26,6 +28,7 @@ public static class MigrationRunner
 				ConfigureDatabase(rb, dbConnection);
 				rb.ScanIn(typeof(MigrationRunner).Assembly).For.Migrations();
 			})
+			.Configure<RunnerOptions>(opt => opt.VersionTableMetaData = typeof(PrefixedVersionTableMetaData))
 			.AddLogging(lb => lb.AddFluentMigratorConsole())
 			.BuildServiceProvider(false);
 
