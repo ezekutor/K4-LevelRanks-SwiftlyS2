@@ -1,4 +1,5 @@
 using K4Ranks.Menus;
+using Microsoft.Extensions.Logging;
 using SwiftlyS2.Shared.Commands;
 using SwiftlyS2.Shared.Players;
 using SwiftlyS2.Shared.SteamAPI;
