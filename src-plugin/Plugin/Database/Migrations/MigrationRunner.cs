@@ -1,6 +1,5 @@
 using System.Data;
 using FluentMigrator.Runner;
-using FluentMigrator.Runner.Initialization;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using MySqlConnector;
@@ -29,7 +28,6 @@ public static class MigrationRunner
 				ConfigureDatabase(rb, dbConnection);
 				rb.ScanIn(typeof(MigrationRunner).Assembly).For.Migrations();
 			})
-			.Configure<RunnerOptions>(opt => opt.VersionTableMetaData = typeof(PrefixedVersionTableMetaData))
 			.AddLogging(lb => lb.AddFluentMigratorConsole())
 			.BuildServiceProvider(false);
 
