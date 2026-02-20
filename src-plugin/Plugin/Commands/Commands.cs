@@ -45,13 +45,82 @@ public sealed partial class Plugin
 		if (string.IsNullOrWhiteSpace(config.Command))
 			return;
 
-		Core.Command.RegisterCommand(config.Command, handler);
+		if (!TryRegisterCommand(config.Command, handler))
+			return;
 
 		foreach (var alias in config.Aliases)
 		{
 			if (!string.IsNullOrWhiteSpace(alias))
-				Core.Command.RegisterCommandAlias(config.Command, alias);
+				TryRegisterCommandAlias(config.Command, alias);
 		}
+	}
+
+	private static bool TryRegisterCommand(string command, ICommandService.CommandListener handler)
+	{
+		var methods = Core.Command.GetType()
+			.GetMethods()
+			.Where(m => m.Name == "RegisterCommand")
+			.ToArray();
+
+		foreach (var method in methods)
+		{
+			var parameters = method.GetParameters();
+
+			try
+			{
+				if (parameters.Length == 2)
+				{
+					method.Invoke(Core.Command, [command, handler]);
+					return true;
+				}
+
+				if (parameters.Length == 3 && parameters[2].ParameterType == typeof(bool))
+				{
+					method.Invoke(Core.Command, [command, handler, false]);
+					return true;
+				}
+
+				if (parameters.Length == 5)
+				{
+					method.Invoke(Core.Command, [command, handler, false, string.Empty, string.Empty]);
+					return true;
+				}
+			}
+			catch
+			{
+				// Try next overload
+			}
+		}
+
+		Core.Logger.LogError("Unable to register command '{Command}': no compatible RegisterCommand overload found", command);
+		return false;
+	}
+
+	private static void TryRegisterCommandAlias(string command, string alias)
+	{
+		var methods = Core.Command.GetType()
+			.GetMethods()
+			.Where(m => m.Name == "RegisterCommandAlias")
+			.ToArray();
+
+		foreach (var method in methods)
+		{
+			var parameters = method.GetParameters();
+			if (parameters.Length != 2)
+				continue;
+
+			try
+			{
+				method.Invoke(Core.Command, [command, alias]);
+				return;
+			}
+			catch
+			{
+				// Try next overload
+			}
+		}
+
+		Core.Logger.LogWarning("Unable to register alias '{Alias}' for command '{Command}': no compatible RegisterCommandAlias overload found", alias, command);
 	}
 
 	/* ==================== Player Commands ==================== */

@@ -43,9 +43,18 @@ public sealed partial class Plugin
 				DatabaseTableNames.Configure(_tablePrefix);
 				DommelMapper.SetTableNameResolver(new DynamicTableNameResolver());
 
-				// Run FluentMigrator migrations
 				using var connection = Core.Database.GetConnection(_connectionName);
-				MigrationRunner.RunMigrations(connection, _tablePrefix);
+
+				try
+				{
+					// Run FluentMigrator migrations
+					MigrationRunner.RunMigrations(connection, _tablePrefix);
+				}
+				catch (Exception ex) when (IsMigratorAssemblyLoadFailure(ex))
+				{
+					Core.Logger.LogWarning(ex,
+						"FluentMigrator provider assembly is missing. Skipping migrations and continuing with existing schema.");
+				}
 
 				IsEnabled = true;
 
@@ -56,6 +65,17 @@ public sealed partial class Plugin
 				Core.Logger.LogError(ex, "Failed to initialize database");
 				IsEnabled = false;
 			}
+		}
+
+		private static bool IsMigratorAssemblyLoadFailure(Exception ex)
+		{
+			if (ex is FileNotFoundException or FileLoadException or TypeLoadException)
+				return true;
+
+			if (ex.InnerException != null)
+				return IsMigratorAssemblyLoadFailure(ex.InnerException);
+
+			return false;
 		}
 
 		private void LogInitializedTables()
