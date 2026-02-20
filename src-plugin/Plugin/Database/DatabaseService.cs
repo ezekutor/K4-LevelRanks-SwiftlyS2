@@ -1,6 +1,10 @@
+using Dapper;
 using Dommel;
 using K4Ranks.Database.Migrations;
 using Microsoft.Extensions.Logging;
+using Microsoft.Data.Sqlite;
+using MySqlConnector;
+using Npgsql;
 
 namespace K4Ranks;
 
@@ -53,7 +57,9 @@ public sealed partial class Plugin
 				catch (Exception ex) when (IsMigratorAssemblyLoadFailure(ex))
 				{
 					Core.Logger.LogWarning(ex,
-						"FluentMigrator provider assembly is missing. Skipping migrations and continuing with existing schema.");
+						"FluentMigrator provider assembly is missing. Falling back to built-in schema creation.");
+
+					EnsureSchemaWithoutMigrator(connection);
 				}
 
 				IsEnabled = true;
@@ -76,6 +82,165 @@ public sealed partial class Plugin
 				return IsMigratorAssemblyLoadFailure(ex.InnerException);
 
 			return false;
+		}
+
+		private void EnsureSchemaWithoutMigrator(System.Data.IDbConnection connection)
+		{
+			connection.Open();
+
+			if (connection is MySqlConnection)
+			{
+				EnsureMySqlSchema(connection);
+				return;
+			}
+
+			if (connection is NpgsqlConnection)
+			{
+				EnsurePostgresSchema(connection);
+				return;
+			}
+
+			if (connection is SqliteConnection)
+			{
+				EnsureSqliteSchema(connection);
+				return;
+			}
+
+			throw new NotSupportedException($"Unsupported database type for fallback schema creation: {connection.GetType().Name}");
+		}
+
+		private void EnsureMySqlSchema(System.Data.IDbConnection connection)
+		{
+			connection.Execute($"""
+				CREATE TABLE IF NOT EXISTS `{DatabaseTableNames.Base}` (
+					`steam` VARCHAR(32) NOT NULL,
+					`name` VARCHAR(64) NOT NULL DEFAULT '',
+					`value` INT NOT NULL DEFAULT 0,
+					`rank` INT NOT NULL DEFAULT 0,
+					`kills` INT NOT NULL DEFAULT 0,
+					`deaths` INT NOT NULL DEFAULT 0,
+					`shoots` BIGINT NOT NULL DEFAULT 0,
+					`hits` BIGINT NOT NULL DEFAULT 0,
+					`headshots` INT NOT NULL DEFAULT 0,
+					`assists` INT NOT NULL DEFAULT 0,
+					`round_win` INT NOT NULL DEFAULT 0,
+					`round_lose` INT NOT NULL DEFAULT 0,
+					`playtime` BIGINT NOT NULL DEFAULT 0,
+					`lastconnect` INT NOT NULL DEFAULT 0,
+					`game_wins` INT NOT NULL DEFAULT 0,
+					`game_losses` INT NOT NULL DEFAULT 0,
+					`games_played` INT NOT NULL DEFAULT 0,
+					`rounds_played` INT NOT NULL DEFAULT 0,
+					`damage` BIGINT NOT NULL DEFAULT 0,
+					PRIMARY KEY (`steam`)
+				);
+			""");
+
+			connection.Execute($"CREATE INDEX IF NOT EXISTS `idx_{DatabaseTableNames.Base}_value` ON `{DatabaseTableNames.Base}` (`value` DESC);");
+			connection.Execute($"CREATE INDEX IF NOT EXISTS `idx_{DatabaseTableNames.Base}_visiblerank` ON `{DatabaseTableNames.Base}` (`rank`);");
+			connection.Execute($"CREATE INDEX IF NOT EXISTS `idx_{DatabaseTableNames.Base}_lastconnect` ON `{DatabaseTableNames.Base}` (`lastconnect`);");
+
+			connection.Execute($"""
+				CREATE TABLE IF NOT EXISTS `{DatabaseTableNames.Settings}` (
+					`steam` VARCHAR(32) NOT NULL,
+					`messages` TINYINT(1) NOT NULL DEFAULT 1,
+					`summary` TINYINT(1) NOT NULL DEFAULT 0,
+					`rankchanges` TINYINT(1) NOT NULL DEFAULT 1,
+					PRIMARY KEY (`steam`)
+				);
+			""");
+
+			if (_modules.WeaponStatsEnabled)
+			{
+				connection.Execute($"""
+					CREATE TABLE IF NOT EXISTS `{DatabaseTableNames.Weapons}` (
+						`steam` VARCHAR(32) NOT NULL,
+						`classname` VARCHAR(64) NOT NULL,
+						`kills` INT NOT NULL DEFAULT 0,
+						`deaths` INT NOT NULL DEFAULT 0,
+						`headshots` INT NOT NULL DEFAULT 0,
+						`hits` BIGINT NOT NULL DEFAULT 0,
+						`shots` BIGINT NOT NULL DEFAULT 0,
+						`damage` BIGINT NOT NULL DEFAULT 0,
+						PRIMARY KEY (`steam`, `classname`)
+					);
+				""");
+				connection.Execute($"CREATE INDEX IF NOT EXISTS `idx_{DatabaseTableNames.Weapons}_steam` ON `{DatabaseTableNames.Weapons}` (`steam`);");
+			}
+
+			if (_modules.HitStatsEnabled)
+			{
+				connection.Execute($"""
+					CREATE TABLE IF NOT EXISTS `{DatabaseTableNames.Hits}` (
+						`SteamID` VARCHAR(32) NOT NULL,
+						`DmgHealth` BIGINT NOT NULL DEFAULT 0,
+						`DmgArmor` BIGINT NOT NULL DEFAULT 0,
+						`Head` INT NOT NULL DEFAULT 0,
+						`Chest` INT NOT NULL DEFAULT 0,
+						`Belly` INT NOT NULL DEFAULT 0,
+						`LeftArm` INT NOT NULL DEFAULT 0,
+						`RightArm` INT NOT NULL DEFAULT 0,
+						`LeftLeg` INT NOT NULL DEFAULT 0,
+						`RightLeg` INT NOT NULL DEFAULT 0,
+						`Neak` INT NOT NULL DEFAULT 0,
+						PRIMARY KEY (`SteamID`)
+					);
+				""");
+			}
+		}
+
+		private void EnsurePostgresSchema(System.Data.IDbConnection connection)
+		{
+			connection.Execute($"""
+				CREATE TABLE IF NOT EXISTS \"{DatabaseTableNames.Base}\" (
+					\"steam\" VARCHAR(32) PRIMARY KEY,
+					\"name\" VARCHAR(64) NOT NULL DEFAULT '',
+					\"value\" INTEGER NOT NULL DEFAULT 0,
+					\"rank\" INTEGER NOT NULL DEFAULT 0,
+					\"kills\" INTEGER NOT NULL DEFAULT 0,
+					\"deaths\" INTEGER NOT NULL DEFAULT 0,
+					\"shoots\" BIGINT NOT NULL DEFAULT 0,
+					\"hits\" BIGINT NOT NULL DEFAULT 0,
+					\"headshots\" INTEGER NOT NULL DEFAULT 0,
+					\"assists\" INTEGER NOT NULL DEFAULT 0,
+					\"round_win\" INTEGER NOT NULL DEFAULT 0,
+					\"round_lose\" INTEGER NOT NULL DEFAULT 0,
+					\"playtime\" BIGINT NOT NULL DEFAULT 0,
+					\"lastconnect\" INTEGER NOT NULL DEFAULT 0,
+					\"game_wins\" INTEGER NOT NULL DEFAULT 0,
+					\"game_losses\" INTEGER NOT NULL DEFAULT 0,
+					\"games_played\" INTEGER NOT NULL DEFAULT 0,
+					\"rounds_played\" INTEGER NOT NULL DEFAULT 0,
+					\"damage\" BIGINT NOT NULL DEFAULT 0
+				);
+			""");
+			connection.Execute($"CREATE INDEX IF NOT EXISTS \"idx_{DatabaseTableNames.Base}_value\" ON \"{DatabaseTableNames.Base}\" (\"value\" DESC);");
+			connection.Execute($"CREATE INDEX IF NOT EXISTS \"idx_{DatabaseTableNames.Base}_visiblerank\" ON \"{DatabaseTableNames.Base}\" (\"rank\");");
+			connection.Execute($"CREATE INDEX IF NOT EXISTS \"idx_{DatabaseTableNames.Base}_lastconnect\" ON \"{DatabaseTableNames.Base}\" (\"lastconnect\");");
+			connection.Execute($"CREATE TABLE IF NOT EXISTS \"{DatabaseTableNames.Settings}\" (\"steam\" VARCHAR(32) PRIMARY KEY, \"messages\" BOOLEAN NOT NULL DEFAULT TRUE, \"summary\" BOOLEAN NOT NULL DEFAULT FALSE, \"rankchanges\" BOOLEAN NOT NULL DEFAULT TRUE);");
+			if (_modules.WeaponStatsEnabled)
+			{
+				connection.Execute($"CREATE TABLE IF NOT EXISTS \"{DatabaseTableNames.Weapons}\" (\"steam\" VARCHAR(32) NOT NULL, \"classname\" VARCHAR(64) NOT NULL, \"kills\" INTEGER NOT NULL DEFAULT 0, \"deaths\" INTEGER NOT NULL DEFAULT 0, \"headshots\" INTEGER NOT NULL DEFAULT 0, \"hits\" BIGINT NOT NULL DEFAULT 0, \"shots\" BIGINT NOT NULL DEFAULT 0, \"damage\" BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (\"steam\", \"classname\"));");
+				connection.Execute($"CREATE INDEX IF NOT EXISTS \"idx_{DatabaseTableNames.Weapons}_steam\" ON \"{DatabaseTableNames.Weapons}\" (\"steam\");");
+			}
+			if (_modules.HitStatsEnabled)
+				connection.Execute($"CREATE TABLE IF NOT EXISTS \"{DatabaseTableNames.Hits}\" (\"SteamID\" VARCHAR(32) PRIMARY KEY, \"DmgHealth\" BIGINT NOT NULL DEFAULT 0, \"DmgArmor\" BIGINT NOT NULL DEFAULT 0, \"Head\" INTEGER NOT NULL DEFAULT 0, \"Chest\" INTEGER NOT NULL DEFAULT 0, \"Belly\" INTEGER NOT NULL DEFAULT 0, \"LeftArm\" INTEGER NOT NULL DEFAULT 0, \"RightArm\" INTEGER NOT NULL DEFAULT 0, \"LeftLeg\" INTEGER NOT NULL DEFAULT 0, \"RightLeg\" INTEGER NOT NULL DEFAULT 0, \"Neak\" INTEGER NOT NULL DEFAULT 0);");
+		}
+
+		private void EnsureSqliteSchema(System.Data.IDbConnection connection)
+		{
+			connection.Execute($"CREATE TABLE IF NOT EXISTS \"{DatabaseTableNames.Base}\" (\"steam\" TEXT PRIMARY KEY, \"name\" TEXT NOT NULL DEFAULT '', \"value\" INTEGER NOT NULL DEFAULT 0, \"rank\" INTEGER NOT NULL DEFAULT 0, \"kills\" INTEGER NOT NULL DEFAULT 0, \"deaths\" INTEGER NOT NULL DEFAULT 0, \"shoots\" INTEGER NOT NULL DEFAULT 0, \"hits\" INTEGER NOT NULL DEFAULT 0, \"headshots\" INTEGER NOT NULL DEFAULT 0, \"assists\" INTEGER NOT NULL DEFAULT 0, \"round_win\" INTEGER NOT NULL DEFAULT 0, \"round_lose\" INTEGER NOT NULL DEFAULT 0, \"playtime\" INTEGER NOT NULL DEFAULT 0, \"lastconnect\" INTEGER NOT NULL DEFAULT 0, \"game_wins\" INTEGER NOT NULL DEFAULT 0, \"game_losses\" INTEGER NOT NULL DEFAULT 0, \"games_played\" INTEGER NOT NULL DEFAULT 0, \"rounds_played\" INTEGER NOT NULL DEFAULT 0, \"damage\" INTEGER NOT NULL DEFAULT 0);");
+			connection.Execute($"CREATE INDEX IF NOT EXISTS \"idx_{DatabaseTableNames.Base}_value\" ON \"{DatabaseTableNames.Base}\" (\"value\" DESC);");
+			connection.Execute($"CREATE INDEX IF NOT EXISTS \"idx_{DatabaseTableNames.Base}_visiblerank\" ON \"{DatabaseTableNames.Base}\" (\"rank\");");
+			connection.Execute($"CREATE INDEX IF NOT EXISTS \"idx_{DatabaseTableNames.Base}_lastconnect\" ON \"{DatabaseTableNames.Base}\" (\"lastconnect\");");
+			connection.Execute($"CREATE TABLE IF NOT EXISTS \"{DatabaseTableNames.Settings}\" (\"steam\" TEXT PRIMARY KEY, \"messages\" INTEGER NOT NULL DEFAULT 1, \"summary\" INTEGER NOT NULL DEFAULT 0, \"rankchanges\" INTEGER NOT NULL DEFAULT 1);");
+			if (_modules.WeaponStatsEnabled)
+			{
+				connection.Execute($"CREATE TABLE IF NOT EXISTS \"{DatabaseTableNames.Weapons}\" (\"steam\" TEXT NOT NULL, \"classname\" TEXT NOT NULL, \"kills\" INTEGER NOT NULL DEFAULT 0, \"deaths\" INTEGER NOT NULL DEFAULT 0, \"headshots\" INTEGER NOT NULL DEFAULT 0, \"hits\" INTEGER NOT NULL DEFAULT 0, \"shots\" INTEGER NOT NULL DEFAULT 0, \"damage\" INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (\"steam\", \"classname\"));");
+				connection.Execute($"CREATE INDEX IF NOT EXISTS \"idx_{DatabaseTableNames.Weapons}_steam\" ON \"{DatabaseTableNames.Weapons}\" (\"steam\");");
+			}
+			if (_modules.HitStatsEnabled)
+				connection.Execute($"CREATE TABLE IF NOT EXISTS \"{DatabaseTableNames.Hits}\" (\"SteamID\" TEXT PRIMARY KEY, \"DmgHealth\" INTEGER NOT NULL DEFAULT 0, \"DmgArmor\" INTEGER NOT NULL DEFAULT 0, \"Head\" INTEGER NOT NULL DEFAULT 0, \"Chest\" INTEGER NOT NULL DEFAULT 0, \"Belly\" INTEGER NOT NULL DEFAULT 0, \"LeftArm\" INTEGER NOT NULL DEFAULT 0, \"RightArm\" INTEGER NOT NULL DEFAULT 0, \"LeftLeg\" INTEGER NOT NULL DEFAULT 0, \"RightLeg\" INTEGER NOT NULL DEFAULT 0, \"Neak\" INTEGER NOT NULL DEFAULT 0);");
 		}
 
 		private void LogInitializedTables()
