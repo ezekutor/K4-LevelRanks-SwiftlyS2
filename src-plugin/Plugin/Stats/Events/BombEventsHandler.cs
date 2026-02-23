@@ -2,6 +2,7 @@ using SwiftlyS2.Shared;
 using SwiftlyS2.Shared.GameEventDefinitions;
 using SwiftlyS2.Shared.Misc;
 using SwiftlyS2.Shared.Players;
+using System.Diagnostics.CodeAnalysis;
 
 namespace K4Ranks.Stats.Events;
 
@@ -41,13 +42,13 @@ public sealed class BombEventsHandler(ISwiftlyCore core, PointsConfig points, Fu
 			return HookResult.Continue;
 
 		var defuser = @event.UserIdPlayer;
-		IPlayer? validDefuser = null;
+		ulong? validDefuserSteamId = null;
 
 		// Award defuser
 		if (TryGetValidLoadedPlayer(defuser, out var resolvedDefuser) && points.BombDefuse != 0)
 		{
-			validDefuser = resolvedDefuser;
-			modifyPoints(validDefuser, points.BombDefuse, "k4.reason.bombdefuse", true, null);
+			validDefuserSteamId = resolvedDefuser.SteamID;
+			modifyPoints(resolvedDefuser, points.BombDefuse, "k4.reason.bombdefuse", true, null);
 		}
 
 		// Award other CTs
@@ -59,7 +60,7 @@ public sealed class BombEventsHandler(ISwiftlyCore core, PointsConfig points, Fu
 			if (!IsValidLoaded(player))
 				continue;
 
-			if (validDefuser != null && player.SteamID == validDefuser.SteamID)
+			if (validDefuserSteamId != null && player.SteamID == validDefuserSteamId)
 				continue;
 
 			// Team 3 = CounterTerrorist
@@ -134,15 +135,15 @@ public sealed class BombEventsHandler(ISwiftlyCore core, PointsConfig points, Fu
 		return data?.IsLoaded == true;
 	}
 
-	private bool TryGetValidLoadedPlayer(IPlayer? player, out IPlayer validPlayer)
+	private bool TryGetValidLoadedPlayer(IPlayer? player, [NotNullWhen(true)] out IPlayer? validPlayer)
 	{
 		if (IsValidLoaded(player))
 		{
-			validPlayer = player!;
+			validPlayer = player;
 			return true;
 		}
 
-		validPlayer = null!;
+		validPlayer = null;
 		return false;
 	}
 }

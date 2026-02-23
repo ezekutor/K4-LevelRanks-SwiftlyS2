@@ -2,6 +2,7 @@ using SwiftlyS2.Shared;
 using SwiftlyS2.Shared.GameEventDefinitions;
 using SwiftlyS2.Shared.Misc;
 using SwiftlyS2.Shared.Players;
+using System.Diagnostics.CodeAnalysis;
 
 namespace K4Ranks.Stats.Events;
 
@@ -95,15 +96,15 @@ public sealed class RoundEventsHandler(ISwiftlyCore core, PointsConfig points, F
 		return data?.IsLoaded == true;
 	}
 
-	private bool TryGetValidLoadedPlayer(IPlayer? player, out IPlayer validPlayer)
+	private bool TryGetValidLoadedPlayer(IPlayer? player, [NotNullWhen(true)] out IPlayer? validPlayer)
 	{
 		if (IsValidLoaded(player))
 		{
-			validPlayer = player!;
+			validPlayer = player;
 			return true;
 		}
 
-		validPlayer = null!;
+		validPlayer = null;
 		return false;
 	}
 }
