@@ -52,7 +52,20 @@ public sealed partial class Plugin
 		foreach (var alias in config.Aliases)
 		{
 			if (!string.IsNullOrWhiteSpace(alias))
-				TryRegisterCommandAlias(config.Command, alias);
+			{
+				if (string.Equals(alias, config.Command, StringComparison.OrdinalIgnoreCase))
+					continue;
+
+				if (!TryRegisterCommandAlias(config.Command, alias))
+				{
+					// Older/newer Swiftly builds may not expose RegisterCommandAlias -
+					// register alias as a standalone command with the same handler.
+					if (!TryRegisterCommand(alias, handler))
+					{
+						Core.Logger.LogWarning("Unable to register alias '{Alias}' for command '{Command}'", alias, config.Command);
+					}
+				}
+			}
 		}
 	}
 
@@ -97,7 +110,7 @@ public sealed partial class Plugin
 		return false;
 	}
 
-	private static void TryRegisterCommandAlias(string command, string alias)
+	private static bool TryRegisterCommandAlias(string command, string alias)
 	{
 		var methods = Core.Command.GetType()
 			.GetMethods()
@@ -113,7 +126,7 @@ public sealed partial class Plugin
 			try
 			{
 				method.Invoke(Core.Command, [command, alias]);
-				return;
+				return true;
 			}
 			catch
 			{
@@ -121,7 +134,7 @@ public sealed partial class Plugin
 			}
 		}
 
-		Core.Logger.LogWarning("Unable to register alias '{Alias}' for command '{Command}': no compatible RegisterCommandAlias overload found", alias, command);
+		return false;
 	}
 
 	/* ==================== Player Commands ==================== */
