@@ -17,8 +17,10 @@ public static class MigrationRunner
 	/// Run all pending migrations
 	/// </summary>
 	/// <param name="dbConnection">Database connection</param>
-	public static void RunMigrations(IDbConnection dbConnection)
+	public static void RunMigrations(IDbConnection dbConnection, string tablePrefix)
 	{
+		DatabaseTableNames.Configure(tablePrefix);
+
 		var serviceProvider = new ServiceCollection()
 			.AddFluentMigratorCore()
 			.ConfigureRunner(rb =>
