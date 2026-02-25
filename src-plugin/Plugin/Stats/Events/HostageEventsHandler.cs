@@ -2,6 +2,7 @@ using SwiftlyS2.Shared;
 using SwiftlyS2.Shared.GameEventDefinitions;
 using SwiftlyS2.Shared.Misc;
 using SwiftlyS2.Shared.Players;
+using System.Diagnostics.CodeAnalysis;
 
 namespace K4Ranks.Stats.Events;
 
@@ -24,8 +25,7 @@ public sealed class HostageEventsHandler(ISwiftlyCore core, PointsConfig points,
 		if (!canProcess() || points.HostageRescue == 0)
 			return HookResult.Continue;
 
-		var player = @event.UserIdPlayer;
-		if (!IsValidLoaded(player))
+		if (!TryGetValidLoadedPlayer(@event.UserIdPlayer, out var player))
 			return HookResult.Continue;
 
 		modifyPoints(player, points.HostageRescue, "k4.reason.hostagerescue", true, null);
@@ -66,8 +66,7 @@ public sealed class HostageEventsHandler(ISwiftlyCore core, PointsConfig points,
 		if (!canProcess() || points.HostageHurt == 0)
 			return HookResult.Continue;
 
-		var player = @event.UserIdPlayer;
-		if (!IsValidLoaded(player))
+		if (!TryGetValidLoadedPlayer(@event.UserIdPlayer, out var player))
 			return HookResult.Continue;
 
 		modifyPoints(player, points.HostageHurt, "k4.reason.hostagehurt", true, null);
@@ -83,8 +82,7 @@ public sealed class HostageEventsHandler(ISwiftlyCore core, PointsConfig points,
 		if (!canProcess() || points.HostageKill == 0)
 			return HookResult.Continue;
 
-		var player = @event.UserIdPlayer;
-		if (!IsValidLoaded(player))
+		if (!TryGetValidLoadedPlayer(@event.UserIdPlayer, out var player))
 			return HookResult.Continue;
 
 		modifyPoints(player, points.HostageKill, "k4.reason.hostagekill", true, null);
@@ -102,5 +100,17 @@ public sealed class HostageEventsHandler(ISwiftlyCore core, PointsConfig points,
 
 		var data = getPlayerData(player);
 		return data?.IsLoaded == true;
+	}
+
+	private bool TryGetValidLoadedPlayer(IPlayer? player, [NotNullWhen(true)] out IPlayer? validPlayer)
+	{
+		if (player != null && IsValidLoaded(player))
+		{
+			validPlayer = player;
+			return true;
+		}
+
+		validPlayer = null;
+		return false;
 	}
 }
