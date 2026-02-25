@@ -11,10 +11,10 @@ public class M002_WeaponStatsTable : Migration
 {
 	public override void Up()
 	{
-		if (Schema.Table("lvl_base_weapons").Exists())
+		if (Schema.Table(DatabaseTableNames.Weapons).Exists())
 			return;
 
-		Create.Table("lvl_base_weapons")
+		Create.Table(DatabaseTableNames.Weapons)
 			.WithColumn("steam").AsString(32).NotNullable()
 			.WithColumn("classname").AsString(64).NotNullable()
 			.WithColumn("kills").AsInt32().NotNullable().WithDefaultValue(0)
@@ -25,17 +25,17 @@ public class M002_WeaponStatsTable : Migration
 			.WithColumn("shots").AsInt64().NotNullable().WithDefaultValue(0)
 			.WithColumn("damage").AsInt64().NotNullable().WithDefaultValue(0);
 
-		Create.PrimaryKey("pk_lvl_base_weapons")
-			.OnTable("lvl_base_weapons")
+		Create.PrimaryKey($"pk_{DatabaseTableNames.Weapons}")
+			.OnTable(DatabaseTableNames.Weapons)
 			.Columns("steam", "classname");
 
-		Create.Index("idx_weapons_steam")
-			.OnTable("lvl_base_weapons")
+		Create.Index($"idx_{DatabaseTableNames.Weapons}_steam")
+			.OnTable(DatabaseTableNames.Weapons)
 			.OnColumn("steam");
 	}
 
 	public override void Down()
 	{
-		Delete.Table("lvl_base_weapons");
+		Delete.Table(DatabaseTableNames.Weapons);
 	}
 }

@@ -14,8 +14,6 @@ public sealed partial class Plugin
 		// =           CONSTANTS
 		// =========================================
 
-		internal const string SettingsTableName = "lvl_base_settings";
-
 		// =========================================
 		// =           LOAD OPERATIONS
 		// =========================================

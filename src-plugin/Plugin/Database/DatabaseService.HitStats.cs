@@ -12,8 +12,6 @@ public sealed partial class Plugin
 		// =           CONSTANTS
 		// =========================================
 
-		internal const string HitsTableName = "lvl_base_hits";
-
 		// =========================================
 		// =           LOAD OPERATIONS
 		// =========================================

@@ -24,9 +24,7 @@ public sealed class WeaponFireHandler(ModuleConfig modules, Func<IPlayer, Player
 		if (!canProcess())
 			return HookResult.Continue;
 
-		var player = @event.UserIdPlayer;
-
-		if (!player.IsValid || player.IsFakeClient)
+		if (@event.UserIdPlayer is not { } player || !player.IsValid || player.IsFakeClient)
 			return HookResult.Continue;
 
 		var data = getPlayerData(player);
